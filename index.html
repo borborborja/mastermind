@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mastermind Pro</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Estilos base -->
+    <style>
+        body {
+            touch-action: pan-y;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        @keyframes bounce-slow {
+
+            0%,
+            100% {
+                transform: translateY(-5%);
+            }
+
+            50% {
+                transform: translateY(5%);
+            }
+        }
+
+        .animate-bounce-slow {
+            animation: bounce-slow 2s infinite;
+        }
+
+        .fade-in-up {
+            animation: fadeInUp 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.5;
+            }
+
+            100% {
+                transform: scale(1.2);
+                opacity: 0;
+            }
+        }
+
+        .animate-pulse-ring {
+            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // --- TRANSLATIONS ---
+        const TRANSLATIONS = {
+            es: {
+                title: "MASTERMIND",
+                rules: "Reglas",
+                strategies: "Estrategias",
+                settings: "Configuración",
+                play: "JUGAR",
+                restart: "REINICIAR",
+                continue: "CONTINUAR",
+                giveUp: "Rendirse",
+                check: "VERIFICAR",
+                won: "¡Victoria!",
+                lost: "Fin del Juego",
+                playAgain: "Jugar de Nuevo",
+                themeDark: "Tema Oscuro",
+                themeLight: "Tema Claro",
+                change: "Cambiar",
+                gameMode: "Modo de Juego",
+                modeColors: "Colores",
+                modeNumbers: "Números",
+                difficulty: "Longitud del Código",
+                attempts: "Intentos",
+                colorsCount: "Variedad",
+                allowDuplicates: "Repetir Fichas",
+                positionalFeedback: "Pistas Posicionales",
+                positionalDesc: "Indican la casilla exacta (Fácil)",
+                share: "Compartir",
+                shareMsg: "¡He jugado a Mastermind! ¿Puedes superar mi puntuación?",
+                rules1: "Objetivo: Adivinar el código secreto.",
+                rules2: "Roja: Ficha y posición correctos.",
+                rules3: "Blanca: Ficha correcta, posició errónea.",
+                rules4: "Se permiten fichas repetidas.",
+                rules5: "Modo Infinito: Juega sin límite.",
+                strat1Title: "1. Inicio Fuerte",
+                strat1Desc: "Empieza con combinaciones de pares para eliminar rápidamente opciones.",
+                strat2Title: "2. La Lógica del Vacío",
+                strat2Desc: "Si obtienes 0 pistas, has eliminado todas esas fichas de las posibilidades.",
+                strat3Title: "3. Permutación",
+                strat3Desc: "Si tienes muchas fichas blancas, mantén una fija y rota las demás.",
+                strat4Title: "4. Divide y Vencerás",
+                strat4Desc: "Usa fichas que NO has probado todavía para confirmar su ausencia.",
+                lang: "Idioma",
+                autoFill: "Repetir Intento",
+                autoFillDesc: "Copiar fichas automáticamente al nuevo intento"
+            },
+            ca: {
+                title: "MASTERMIND",
+                rules: "Regles",
+                strategies: "Estratègies",
+                settings: "Configuració",
+                play: "JUGAR",
+                restart: "REINICIAR",
+                continue: "CONTINUAR",
+                giveUp: "Rendir-se",
+                check: "VERIFICAR",
+                won: "Victòria!",
+                lost: "Fi del Joc",
+                playAgain: "Jugar de Nou",
+                themeDark: "Tema Fosc",
+                themeLight: "Tema Clar",
+                change: "Canviar",
+                gameMode: "Mode de Joc",
+                modeColors: "Colors",
+                modeNumbers: "Nombres",
+                difficulty: "Longitud del Codi",
+                attempts: "Intents",
+                colorsCount: "Varietat",
+                allowDuplicates: "Repetir Fitxes",
+                positionalFeedback: "Pistes Posicionals",
+                positionalDesc: "Indiquen la casella exacta (Fàcil)",
+                share: "Compartir",
+                shareMsg: "He jugat al Mastermind! Pots superar la meva puntuació?",
+                rules1: "Objectiu: Endevinar el codi secret.",
+                rules2: "Vermella: Fitxa i posició correctes.",
+                rules3: "Blanca: Fitxa correcta, posició errònia.",
+                rules4: "Es permeten fitxes repetides.",
+                rules5: "Mode Infinit: Juga sense límit.",
+                strat1Title: "1. Inici Fort",
+                strat1Desc: "Comença amb combinacions de parells per eliminar ràpidament opcions.",
+                strat2Title: "2. La Lògica del Buit",
+                strat2Desc: "Si obtens 0 pistes, has eliminat totes aquestes fitxes de les possibilitats.",
+                strat3Title: "3. Permutació",
+                strat3Desc: "Si tens moltes fitxes blanques, mantingues una fixa i rota les altres.",
+                strat4Title: "4. Divideix i Venceràs",
+                strat4Desc: "Utilitza fitxes que NO has provat encara per confirmar la seva absència.",
+                lang: "Idioma",
+                autoFill: "Repetir Intent",
+                autoFillDesc: "Copiar fitxes automàticament al nou intent"
+            },
+            en: {
+                title: "MASTERMIND",
+                rules: "Rules",
+                strategies: "Strategies",
+                settings: "Settings",
+                play: "PLAY",
+                restart: "RESTART",
+                continue: "CONTINUE",
+                giveUp: "Give Up",
+                check: "CHECK",
+                won: "Victory!",
+                lost: "Game Over",
+                playAgain: "Play Again",
+                themeDark: "Dark Theme",
+                themeLight: "Light Theme",
+                change: "Change",
+                gameMode: "Game Mode",
+                modeColors: "Colors",
+                modeNumbers: "Numbers",
+                difficulty: "Code Length",
+                attempts: "Attempts",
+                colorsCount: "Variety",
+                allowDuplicates: "Repeat Tokens",
+                positionalFeedback: "Positional Hints",
+                positionalDesc: "Indicate exact slot (Easy)",
+                share: "Share",
+                shareMsg: "I played Mastermind! Can you beat my score?",
+                rules1: "Objective: Guess the secret code.",
+                rules2: "Red: Correct token and position.",
+                rules3: "White: Correct token, wrong position.",
+                rules4: "Repeated tokens allowed.",
+                rules5: "Infinite Mode: Play without limits.",
+                strat1Title: "1. Strong Start",
+                strat1Desc: "Start with pair combinations to quickly eliminate options.",
+                strat2Title: "2. Void Logic",
+                strat2Desc: "If you get 0 hints, you have eliminated all those tokens from possibilities.",
+                strat3Title: "3. Permutation",
+                strat3Desc: "If you have many white tokens, keep one fixed and rotate the others.",
+                strat4Title: "4. Divide and Conquer",
+                strat4Desc: "Use tokens you haven't tried yet to confirm their absence.",
+                lang: "Language",
+                autoFill: "Repeat Guess",
+                autoFillDesc: "Automatically copy pegs to the next attempt"
+            }
+        };
+
+        // --- ICONOS SVG ---
+        const Icon = ({ path, size = 24, className = "" }) => (
+            <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width={size} height={size}
+                viewBox="0 0 24 24"
+                fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                className={className}
+            >
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            Trophy: (props) => <Icon {...props} path={<g><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></g>} />,
+            HelpCircle: (props) => <Icon {...props} path={<g><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></g>} />,
+            Settings: (props) => <Icon {...props} path={<g><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></g>} />,
+            Moon: (props) => <Icon {...props} path={<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />} />,
+            Sun: (props) => <Icon {...props} path={<g><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></g>} />,
+            Layers: (props) => <Icon {...props} path={<g><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></g>} />,
+            Palette: (props) => <Icon {...props} path={<g><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" /></g>} />,
+            Play: (props) => <Icon {...props} path={<polygon points="5 3 19 12 5 21 5 3" />} />,
+            RefreshCw: (props) => <Icon {...props} path={<g><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></g>} />,
+            Delete: (props) => <Icon {...props} path={<g><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></g>} />,
+            Check: (props) => <Icon {...props} path={<polyline points="20 6 9 17 4 12" />} />,
+            XCircle: (props) => <Icon {...props} path={<g><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></g>} />,
+            Flag: (props) => <Icon {...props} path={<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7" />} />,
+            Hash: (props) => <Icon {...props} path={<g><line x1="4" y1="9" x2="20" y2="9" /><line x1="4" y1="15" x2="20" y2="15" /><line x1="10" y1="3" x2="8" y2="21" /><line x1="16" y1="3" x2="14" y2="21" /></g>} />,
+            Infinity: (props) => <Icon {...props} path={<path d="M12 8c-2.168 0-4 3.2-4 3.2s-1.832 3.2-4 3.2c-2.316 0-4-1.554-4-3.2 0-1.646 1.684-3.2 4-3.2 2.168 0 4 3.2 4 3.2s1.832 3.2 4 3.2c2.316 0 4-1.554 4-3.2 0-1.646-1.684-3.2-4-3.2z" />} />,
+            BookOpen: (props) => <Icon {...props} path={<g><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></g>} />,
+            Lightbulb: (props) => <Icon {...props} path={<g><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-1 1.5-2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></g>} />,
+            Bot: (props) => <Icon {...props} path={<g><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></g>} />,
+            Search: (props) => <Icon {...props} path={<g><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></g>} />,
+            ArrowLeft: (props) => <Icon {...props} path={<path d="M19 12H5m7 7-7-7 7-7" />} />,
+            Share: (props) => <Icon {...props} path={<g><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></g>} />,
+            MessageCircle: (props) => <Icon {...props} path={<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />} />,
+            Send: (props) => <Icon {...props} path={<g><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></g>} />,
+            Sparkles: (props) => <Icon {...props} path={<g><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" /><path d="M5 3v4" /><path d="M9 5H5" /><path d="M19 19v4" /><path d="M23 21h-4" /></g>} />
+        };
+
+        // --- PALETA DE ALTO CONTRASTE ---
+        const HIGH_CONTRAST_COLORS = [
+            { id: 'red', hex: '#DC2626', name: 'Rojo Intenso', ring: 'ring-red-600', shadow: 'shadow-red-500/50' },
+            { id: 'blue', hex: '#2563EB', name: 'Azul Real', ring: 'ring-blue-600', shadow: 'shadow-blue-500/50' },
+            { id: 'green', hex: '#16A34A', name: 'Verde Hoja', ring: 'ring-green-600', shadow: 'shadow-green-500/50' },
+            { id: 'yellow', hex: '#EAB308', name: 'Amarillo Oro', ring: 'ring-yellow-500', shadow: 'shadow-yellow-500/50' },
+            { id: 'black', hex: '#000000', name: 'Negro', ring: 'ring-gray-800', shadow: 'shadow-gray-800/50' },
+            { id: 'white', hex: '#FFFFFF', name: 'Blanco', ring: 'ring-gray-300', shadow: 'shadow-gray-200/50' },
+            { id: 'purple', hex: '#9333EA', name: 'Morado', ring: 'ring-purple-600', shadow: 'shadow-purple-500/50' },
+            { id: 'orange', hex: '#EA580C', name: 'Naranja Vivo', ring: 'ring-orange-600', shadow: 'shadow-orange-500/50' },
+            { id: 'pink', hex: '#DB2777', name: 'Rosa Fuerte', ring: 'ring-pink-600', shadow: 'shadow-pink-500/50' },
+            { id: 'cyan', hex: '#0891B2', name: 'Cian Oscuro', ring: 'ring-cyan-600', shadow: 'shadow-cyan-500/50' },
+            { id: 'brown', hex: '#854D0E', name: 'Marrón', ring: 'ring-yellow-800', shadow: 'shadow-yellow-800/50' },
+            { id: 'gray', hex: '#4B5563', name: 'Gris Plomo', ring: 'ring-gray-600', shadow: 'shadow-gray-500/50' },
+        ];
+
+        // RichTextRenderer removed
+
+        function MastermindApp() {
+            // Configuración
+            const [config, setConfig] = useState({
+                slots: 5,
+                colors: 6,
+                maxAttempts: 12,
+                allowDuplicates: false,
+                positionalFeedback: false,
+                darkMode: true,
+                language: 'ca', // Default lang: Catalan
+                gameMode: 'colors', // 'colors' | 'numbers'
+                autoFill: false // Clásico: Empieza vacío
+            });
+
+            // Estado Juego
+            const [gameStatus, setGameStatus] = useState('setup');
+            const [secretCode, setSecretCode] = useState([]);
+            const [guesses, setGuesses] = useState([]);
+            const [currentGuess, setCurrentGuess] = useState([]);
+            const [selectedColor, setSelectedColor] = useState(HIGH_CONTRAST_COLORS[0].id);
+            const [feedbackHistory, setFeedbackHistory] = useState([]);
+
+            // UI & Drag
+            const [showRules, setShowRules] = useState(false);
+            const [helpTab, setHelpTab] = useState('rules');
+            const boardRef = useRef(null);
+            const [dragState, setDragState] = useState({ active: false, colorId: null, x: 0, y: 0 });
+
+            // Derived
+            const t = TRANSLATIONS[config.language];
+            const activeColors = HIGH_CONTRAST_COLORS.slice(0, config.colors);
+
+            // Verificar si hay una partida en curso (ya se ha hecho al menos un intento)
+            const isGameStarted = guesses.length > 0;
+
+            useEffect(() => {
+                if (boardRef.current) boardRef.current.scrollTop = 0;
+            }, [guesses, gameStatus]);
+
+            useEffect(() => {
+                // Ajustar colores si los slots superan a los colores (solo si no se permiten duplicados)
+                if (!config.allowDuplicates && config.colors < config.slots) {
+                    setConfig(prev => ({ ...prev, colors: prev.slots }));
+                }
+            }, [config.slots, config.allowDuplicates]);
+
+            // Fix initial selection when colors change
+            useEffect(() => {
+                if (!activeColors.find(c => c.id === selectedColor)) {
+                    setSelectedColor(activeColors[0].id);
+                }
+            }, [config.colors, activeColors, selectedColor]);
+
+            // --- RENDER HELPERS ---
+            const renderToken = (colorId, className = "", style = {}) => {
+                if (!colorId) return <div className={`${className}`} style={style} />;
+
+                const c = HIGH_CONTRAST_COLORS.find(x => x.id === colorId);
+                const isNumbers = config.gameMode === 'numbers';
+                const index = activeColors.findIndex(x => x.id === colorId);
+                const number = index !== -1 ? index : '?';
+
+                if (isNumbers) {
+                    return (
+                        <div
+                            className={`${className} flex items-center justify-center font-mono font-bold text-lg select-none`}
+                            style={{
+                                ...style,
+                                backgroundColor: config.darkMode ? '#334155' : '#e2e8f0',
+                                color: config.darkMode ? '#f1f5f9' : '#0f172a',
+                                border: config.darkMode ? '2px solid #475569' : '2px solid #cbd5e1'
+                            }}
+                        >
+                            {number}
+                        </div>
+                    );
+                }
+
+                // Color mode
+                let borderClass = "border border-black/10";
+                if (c && c.id === 'white') {
+                    borderClass = "border-2 border-gray-400";
+                }
+                const reflection = "shadow-[inset_-2px_-2px_4px_rgba(0,0,0,0.2),inset_2px_2px_4px_rgba(255,255,255,0.4)]";
+
+                return (
+                    <div
+                        className={`${className} ${reflection} ${borderClass}`}
+                        style={{ ...style, backgroundColor: c ? c.hex : 'transparent' }}
+                    />
+                );
+            };
+
+            // Trainer logic removed
+
+            const startGame = () => {
+                const available = [...activeColors];
+                const newCode = [];
+
+                if (config.allowDuplicates) {
+                    for (let i = 0; i < config.slots; i++) {
+                        newCode.push(available[Math.floor(Math.random() * available.length)].id);
+                    }
+                } else {
+                    const pool = [...available];
+                    for (let i = 0; i < config.slots; i++) {
+                        const idx = Math.floor(Math.random() * pool.length);
+                        newCode.push(pool[idx].id);
+                        pool.splice(idx, 1);
+                    }
+                }
+
+                setSecretCode(newCode);
+                setGuesses([]);
+                setCurrentGuess(Array(config.slots).fill(null));
+                setFeedbackHistory([]);
+                setGameStatus('playing');
+                setSelectedColor(activeColors[0].id);
+                setAiTip(null); // Resetear tip de IA
+            };
+
+            const continueGame = () => {
+                setGameStatus('playing');
+            };
+
+            const giveUp = () => {
+                if (window.confirm("¿Estás seguro de que quieres rendirte y ver la solución?")) {
+                    setGameStatus('lost');
+                }
+            };
+
+            const calculateFeedback = (guess, secret) => {
+                const feedbackArray = Array(secret.length).fill(null);
+                const secretLeft = [...secret];
+                const guessLeft = [...guess];
+
+                for (let i = 0; i < secret.length; i++) {
+                    if (guess[i] === secret[i]) {
+                        feedbackArray[i] = 'exact';
+                        secretLeft[i] = null;
+                        guessLeft[i] = null;
+                    }
+                }
+                for (let i = 0; i < secret.length; i++) {
+                    if (guessLeft[i] !== null) {
+                        const colorIndex = secretLeft.indexOf(guessLeft[i]);
+                        if (colorIndex !== -1) {
+                            feedbackArray[i] = 'partial';
+                            secretLeft[colorIndex] = null;
+                        } else {
+                            feedbackArray[i] = 'wrong';
+                        }
+                    }
+                }
+
+                if (config.positionalFeedback) {
+                    return { items: feedbackArray, exactCount: feedbackArray.filter(x => x === 'exact').length };
+                } else {
+                    const exactCount = feedbackArray.filter(x => x === 'exact').length;
+                    const partialCount = feedbackArray.filter(x => x === 'partial').length;
+                    const shuffledItems = [
+                        ...Array(exactCount).fill('exact'),
+                        ...Array(partialCount).fill('partial'),
+                        ...Array(secret.length - exactCount - partialCount).fill('wrong')
+                    ];
+                    return { items: shuffledItems, exactCount };
+                }
+            };
+
+            const handleSlotInteraction = (index, colorId) => {
+                if (gameStatus !== 'playing') return;
+                const newGuess = [...currentGuess];
+
+                if (!config.allowDuplicates) {
+                    const prevIndex = newGuess.indexOf(colorId);
+                    if (prevIndex !== -1 && prevIndex !== index) newGuess[prevIndex] = null;
+                }
+
+                if (newGuess[index] === colorId) newGuess[index] = null;
+                else newGuess[index] = colorId;
+
+                setCurrentGuess(newGuess);
+            };
+
+            const handleSubmit = () => {
+                if (currentGuess.includes(null)) return;
+                const feedback = calculateFeedback(currentGuess, secretCode);
+                const newGuesses = [...guesses, currentGuess];
+                setGuesses(newGuesses);
+                setFeedbackHistory([...feedbackHistory, feedback]);
+                setAiTip(null); // Limpiar tip de IA al hacer nuevo movimiento
+
+                if (feedback.exactCount === config.slots) {
+                    setGameStatus('won');
+                } else {
+                    if (config.maxAttempts !== 'Infinity' && newGuesses.length >= config.maxAttempts) {
+                        setGameStatus('lost');
+                    } else {
+                        // REPEAT GUESS LOGIC: If disabled (false), we clear the row.
+                        if (!config.autoFill) {
+                            setCurrentGuess(Array(config.slots).fill(null));
+                        } else {
+                            // If enabled, we keep it (do nothing or set it to same to be safe)
+                            setCurrentGuess([...currentGuess]);
+                        }
+                    }
+                }
+            };
+
+            // --- DRAG ---
+            const handleDragStart = (e, colorId) => {
+                if (gameStatus !== 'playing') return;
+                const { clientX, clientY } = e.touches ? e.touches[0] : e;
+                setDragState({ active: true, colorId, x: clientX, y: clientY });
+                setSelectedColor(colorId);
+            };
+
+            useEffect(() => {
+                const move = (e) => {
+                    if (!dragState.active) return;
+                    const { clientX, clientY } = e.touches ? e.touches[0] : e;
+                    setDragState(prev => ({ ...prev, x: clientX, y: clientY }));
+                };
+                const end = (e) => {
+                    if (!dragState.active) return;
+                    const { clientX, clientY } = e.changedTouches ? e.changedTouches[0] : e;
+                    const el = document.elementFromPoint(clientX, clientY);
+                    const slotEl = el?.closest('[data-slot-idx]');
+                    if (slotEl) handleSlotInteraction(Number(slotEl.dataset.slotIdx), dragState.colorId);
+                    setDragState(prev => ({ ...prev, active: false }));
+                };
+                if (dragState.active) {
+                    window.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+                    window.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', end);
+                }
+                return () => {
+                    window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', end);
+                    window.removeEventListener('touchmove', move); window.removeEventListener('touchend', end);
+                };
+            }, [dragState, currentGuess]);
+
+            const getColor = (id) => HIGH_CONTRAST_COLORS.find(c => c.id === id);
+
+            // --- ESTILO DE LA FICHA (PEG) ---
+            const getPinClass = (c, isActiveOrPlaced = true) => {
+                if (!c) return "";
+                const reflection = "shadow-[inset_-2px_-2px_4px_rgba(0,0,0,0.2),inset_2px_2px_4px_rgba(255,255,255,0.4)]";
+                let borderClass = "border border-black/10";
+                if (c.id === 'white') {
+                    borderClass = "border-2 border-gray-400";
+                }
+                return `${reflection} ${borderClass}`;
+            };
+
+            const rowsToRender = config.maxAttempts === 'Infinity'
+                ? guesses.length + 1
+                : config.maxAttempts;
+
+            const theme = config.darkMode
+                ? { bg: 'bg-slate-950', text: 'text-slate-100', panel: 'bg-slate-900', border: 'border-slate-800', slot: 'bg-slate-800', slotBorder: 'border-slate-700', activeRow: 'bg-slate-900 shadow-indigo-500/20', bubble: 'bg-indigo-900 text-indigo-100 border-indigo-700' }
+                : { bg: 'bg-slate-50', text: 'text-slate-900', panel: 'bg-white', border: 'border-slate-200', slot: 'bg-slate-200', slotBorder: 'border-slate-300', activeRow: 'bg-white shadow-xl shadow-blue-200', bubble: 'bg-indigo-50 text-indigo-900 border-indigo-200' };
+
+            return (
+                <div className={`h-[100dvh] w-full ${theme.bg} ${theme.text} font-sans flex flex-col overflow-hidden select-none touch-none transition-colors duration-300`}>
+
+                    {dragState.active && (
+                        <div
+                            className={`fixed w-12 h-12 rounded-full shadow-2xl z-[100] pointer-events-none -translate-x-1/2 -translate-y-1/2 ring-4 ring-current opacity-90 ${getPinClass(getColor(dragState.colorId))}`}
+                            style={{ left: dragState.x, top: dragState.y, backgroundColor: getColor(dragState.colorId)?.hex }}
+                        />
+                    )}
+
+                    {/* --- HEADER --- */}
+                    <header className={`flex-none p-3 ${theme.panel} border-b ${theme.border} flex justify-between items-center z-20 shadow-sm`}>
+                        <div className="flex items-center gap-2">
+                            <div className="bg-gradient-to-tr from-indigo-600 to-purple-600 p-1.5 rounded-lg shadow-md">
+                                <Icons.Trophy className="text-white" size={18} />
+                            </div>
+                            <h1 className="font-bold text-lg tracking-wider">{t.title}</h1>
+                        </div>
+                        <div className="flex gap-2">
+                            <button onClick={() => {
+                                const url = window.location.href;
+                                if (navigator.share) {
+                                    navigator.share({ title: 'Mastermind', text: t.shareMsg, url }).catch(() => { });
+                                } else {
+                                    // Fallback? Just copying or alerting
+                                    alert(t.shareMsg + "\n" + url);
+                                }
+                            }} className={`p-2 ${theme.bg} rounded-lg hover:opacity-80 border ${theme.border} text-indigo-500`}><Icons.Share size={20} /></button>
+
+                            <button onClick={() => setShowRules(true)} className={`p-2 ${theme.bg} rounded-lg hover:opacity-80 border ${theme.border}`}><Icons.HelpCircle size={20} /></button>
+                            <button onClick={() => setGameStatus('setup')} className={`p-2 ${theme.bg} rounded-lg hover:opacity-80 border ${theme.border}`}><Icons.Settings size={20} /></button>
+                        </div>
+                    </header>
+
+                    {/* --- SETUP --- */}
+                    {gameStatus === 'setup' && (
+                        <div className={`absolute inset-0 z-50 ${theme.bg} flex flex-col animate-in fade-in duration-300`}>
+                            {/* Botón Cerrar si hay partida en curso */}
+                            {secretCode.length > 0 && (
+                                <div className="absolute top-4 right-4 z-50">
+                                    <button
+                                        onClick={continueGame}
+                                        className="p-2 bg-slate-500/20 rounded-full hover:bg-slate-500/40 transition-colors"
+                                    >
+                                        <Icons.XCircle size={28} />
+                                    </button>
+                                </div>
+                            )}
+
+                            <div className="flex-1 overflow-y-auto p-6 max-w-lg mx-auto w-full">
+                                <h2 className="text-2xl font-bold mb-6 text-center bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent">
+                                    {t.settings}
+                                </h2>
+
+                                <div className="space-y-5">
+                                    {/* TEMA */}
+                                    <div className={`${theme.panel} p-4 rounded-xl border ${theme.border} shadow-sm flex justify-between items-center`}>
+                                        <div className="flex items-center gap-2 font-bold opacity-80">
+                                            {config.darkMode ? <Icons.Moon size={20} /> : <Icons.Sun size={20} />}
+                                            <span>{config.darkMode ? t.themeDark : t.themeLight}</span>
+                                        </div>
+                                        <button
+                                            onClick={() => setConfig({ ...config, darkMode: !config.darkMode })}
+                                            className={`px-4 py-2 rounded-lg font-bold text-sm transition-colors ${config.darkMode ? 'bg-slate-700 text-white' : 'bg-blue-100 text-blue-700'}`}
+                                        >
+                                            {t.change}
+                                        </button>
+                                    </div>
+
+                                    {/* IDIOMA */}
+                                    <div className={`${theme.panel} p-4 rounded-xl border ${theme.border} shadow-sm flex flex-col gap-3`}>
+                                        <div className="flex items-center gap-2 font-bold opacity-80">
+                                            <Icons.BookOpen size={20} />
+                                            <span>{t.lang}</span>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            {['es', 'ca', 'en'].map(lang => (
+                                                <button
+                                                    key={lang}
+                                                    onClick={() => setConfig({ ...config, language: lang })}
+                                                    className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${config.language === lang ? 'bg-indigo-600 text-white shadow-md' : `${theme.bg} opacity-70`}`}
+                                                >
+                                                    {lang.toUpperCase()}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* MODO DE JUEGO */}
+                                    <div className={`${theme.panel} p-4 rounded-xl border ${theme.border} shadow-sm flex flex-col gap-3 relative ${isGameStarted ? 'opacity-50 pointer-events-none grayscale' : ''}`}>
+                                        {isGameStarted && <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/5 rounded-xl"><span className="text-xs font-bold bg-black text-white px-2 py-1 rounded">Bloqueado en partida</span></div>}
+                                        <div className="flex items-center gap-2 font-bold opacity-80 text-pink-500">
+                                            {config.gameMode === 'colors' ? <Icons.Palette size={20} /> : <Icons.Hash size={20} />}
+                                            <span>{t.gameMode}</span>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <button
+                                                onClick={() => setConfig({ ...config, gameMode: 'colors' })}
+                                                className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 ${config.gameMode === 'colors' ? 'bg-pink-600 text-white shadow-md' : `${theme.bg} opacity-70`}`}
+                                            >
+                                                <Icons.Palette size={16} /> {t.modeColors}
+                                            </button>
+                                            <button
+                                                onClick={() => setConfig({ ...config, gameMode: 'numbers' })}
+                                                className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 ${config.gameMode === 'numbers' ? 'bg-pink-600 text-white shadow-md' : `${theme.bg} opacity-70`}`}
+                                            >
+                                                <Icons.Hash size={16} /> {t.modeNumbers}
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* DIFICULTAD (Slots) - Bloqueado si el juego ha empezado */}
+                                    <div className={`${theme.panel} p-4 rounded-xl border ${theme.border} shadow-sm relative ${isGameStarted ? 'opacity-50 pointer-events-none grayscale' : ''}`}>
+                                        {isGameStarted && <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/5 rounded-xl"><span className="text-xs font-bold bg-black text-white px-2 py-1 rounded">Locked</span></div>}
+                                        <div className="flex items-center gap-2 mb-3 text-indigo-500 font-bold">
+                                            <Icons.Layers size={20} /> <span>{t.difficulty}</span>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            {[3, 4, 5, 6].map(n => (
+                                                <button
+                                                    key={n}
+                                                    onClick={() => setConfig({ ...config, slots: n })}
+                                                    className={`flex-1 py-3 rounded-lg font-bold transition-all ${config.slots === n ? 'bg-indigo-600 text-white shadow-lg' : `${theme.bg} opacity-70`}`}
+                                                >
+                                                    {n}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* INTENTOS (Ahora incluye 14) */}
+                                    <div className={`${theme.panel} p-4 rounded-xl border ${theme.border} shadow-sm`}>
+                                        <div className="flex items-center gap-2 mb-3 text-pink-500 font-bold">
+                                            <Icons.Hash size={20} /> <span>{t.attempts}</span>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            {[8, 10, 12, 14, 'Infinity'].map(n => (
+                                                <button
+                                                    key={n}
+                                                    onClick={() => setConfig({ ...config, maxAttempts: n })}
+                                                    className={`flex-1 py-3 rounded-lg font-bold transition-all flex justify-center items-center ${config.maxAttempts === n ? 'bg-pink-600 text-white shadow-lg' : `${theme.bg} opacity-70`}`}
+                                                >
+                                                    {n === 'Infinity' ? <Icons.Infinity size={20} /> : n}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* COLORES - Bloqueado si el juego ha empezado */}
+                                    <div className={`${theme.panel} p-4 rounded-xl border ${theme.border} shadow-sm relative ${isGameStarted ? 'opacity-50 pointer-events-none grayscale' : ''}`}>
+                                        {isGameStarted && <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/5 rounded-xl"><span className="text-xs font-bold bg-black text-white px-2 py-1 rounded">Locked</span></div>}
+                                        <div className="flex justify-between items-center mb-3">
+                                            <div className="flex items-center gap-2 text-purple-500 font-bold">
+                                                <Icons.Palette size={20} /> <span>{t.colorsCount}</span>
+                                            </div>
+                                            <span className={`px-3 py-1 rounded-full text-sm font-bold ${theme.bg}`}>{config.colors}</span>
+                                        </div>
+                                        <input
+                                            type="range" min={config.allowDuplicates ? 2 : config.slots} max={HIGH_CONTRAST_COLORS.length} step="1"
+                                            value={config.colors}
+                                            onChange={(e) => setConfig({ ...config, colors: Number(e.target.value) })}
+                                            className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-300 accent-purple-600"
+                                        />
+                                        {/* VISUALIZADOR DE TODOS LOS COLORES DISPONIBLES */}
+                                        <div className="flex gap-2 mt-4 justify-center flex-wrap">
+                                            {HIGH_CONTRAST_COLORS.map((c, index) => {
+                                                const isActive = index < config.colors;
+                                                return (
+                                                    <div
+                                                        key={c.id}
+                                                        className={`
+                                                        w-6 h-6 rounded-full transition-all duration-300 flex items-center justify-center
+                                                        ${isActive ? 'scale-100 opacity-100' : 'scale-75 opacity-20 grayscale'}
+                                                    `}
+                                                        title={isActive ? c.name : 'No disponible'}
+                                                    >
+                                                        {renderToken(c.id, "w-full h-full rounded-full")}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    {/* OPCIONES EXTRA */}
+                                    <div className={`${theme.panel} p-4 rounded-xl border ${theme.border} shadow-sm space-y-4`}>
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-bold opacity-80">{t.allowDuplicates}</span>
+                                            <button
+                                                onClick={() => setConfig({ ...config, allowDuplicates: !config.allowDuplicates })}
+                                                className={`w-12 h-7 rounded-full transition-colors relative ${config.allowDuplicates ? 'bg-green-500' : 'bg-slate-400'}`}
+                                            >
+                                                <div className={`w-5 h-5 bg-white rounded-full absolute top-1 transition-transform shadow-md ${config.allowDuplicates ? 'left-6' : 'left-1'}`} />
+                                            </button>
+                                        </div>
+                                        <div className={`h-px ${theme.border} bg-current opacity-10`} />
+
+                                        {/* AUTO FILL TOGGLE */}
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex flex-col">
+                                                <span className="font-bold opacity-80">{t.autoFill}</span>
+                                                <span className="text-xs opacity-50">{t.autoFillDesc}</span>
+                                            </div>
+                                            <button
+                                                onClick={() => setConfig({ ...config, autoFill: !config.autoFill })}
+                                                className={`w-12 h-7 rounded-full transition-colors relative ${config.autoFill ? 'bg-indigo-500' : 'bg-slate-400'}`}
+                                            >
+                                                <div className={`w-5 h-5 bg-white rounded-full absolute top-1 transition-transform shadow-md ${config.autoFill ? 'left-6' : 'left-1'}`} />
+                                            </button>
+                                        </div>
+
+                                        <div className={`h-px ${theme.border} bg-current opacity-10`} />
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex flex-col">
+                                                <span className="font-bold opacity-80">{t.positionalFeedback}</span>
+                                                <span className="text-xs opacity-50">{t.positionalDesc}</span>
+                                            </div>
+                                            <button
+                                                onClick={() => setConfig({ ...config, positionalFeedback: !config.positionalFeedback })}
+                                                className={`w-12 h-7 rounded-full transition-colors relative ${config.positionalFeedback ? 'bg-yellow-500' : 'bg-slate-400'}`}
+                                            >
+                                                <div className={`w-5 h-5 bg-white rounded-full absolute top-1 transition-transform shadow-md ${config.positionalFeedback ? 'left-6' : 'left-1'}`} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className={`p-4 border-t ${theme.border} ${theme.panel} flex gap-2`}>
+                                {secretCode.length > 0 && (
+                                    <button
+                                        onClick={continueGame}
+                                        className={`flex-1 py-4 ${theme.bg} border ${theme.border} rounded-xl font-bold text-lg hover:opacity-80 transition-all shadow-sm`}
+                                    >
+                                        CONTINUAR
+                                    </button>
+                                )}
+                                <button
+                                    onClick={startGame}
+                                    className="flex-[2] py-4 bg-indigo-600 text-white rounded-xl font-bold text-lg hover:bg-indigo-700 active:scale-95 transition-all flex items-center justify-center gap-2 shadow-lg"
+                                >
+                                    <Icons.Play size={24} fill="currentColor" /> {secretCode.length > 0 ? "REINICIAR" : "JUGAR"}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* --- BOARD --- */}
+                    <div className={`flex-1 overflow-hidden relative ${config.darkMode ? 'bg-slate-950' : 'bg-slate-100'}`}>
+                        <div ref={boardRef} className="h-full overflow-y-auto p-2 sm:p-4 custom-scrollbar flex flex-col">
+                            <div className="mt-auto space-y-2 pb-2">
+                                {[...Array(rowsToRender)].map((_, index) => {
+                                    const isPast = index < guesses.length;
+                                    const isCurrent = index === guesses.length;
+                                    const rowGuess = isPast ? guesses[index] : (isCurrent ? currentGuess : Array(config.slots).fill(null));
+                                    const feedback = isPast ? feedbackHistory[index] : null;
+
+                                    if (!isPast && !isCurrent) return null;
+
+                                    return (
+                                        <div
+                                            key={index}
+                                            className={`flex items-center justify-between p-2 rounded-xl border transition-all ${isCurrent ? `${theme.activeRow} ${theme.border} scale-[1.01]` :
+                                                isPast ? `${theme.panel} ${theme.border} opacity-90` : 'opacity-0'
+                                                }`}
+                                        >
+                                            <span className="w-6 text-xs font-mono font-bold opacity-50 text-center">{index + 1}</span>
+
+                                            {/* ADAPTIVE SLOTS */}
+                                            <div className="flex gap-2 justify-center flex-1 px-2">
+                                                {rowGuess.map((colorId, slotIdx) => {
+                                                    const isPlaced = colorId !== null;
+                                                    return (
+                                                        <div
+                                                            key={slotIdx}
+                                                            data-slot-idx={isCurrent ? slotIdx : undefined}
+                                                            onClick={() => isCurrent && handleSlotInteraction(slotIdx, selectedColor)}
+                                                            className={`
+                                                            relative rounded-full flex items-center justify-center transition-all shadow-sm
+                                                            flex-1 aspect-square max-w-[3rem] min-w-[2rem]
+                                                            ${!isPlaced ? `${theme.slot} ${theme.slotBorder} border-2 border-dashed` : ''}
+                                                            ${isCurrent ? 'cursor-pointer active:scale-90' : ''}
+                                                        `}
+                                                        >
+                                                            {renderToken(colorId, "w-full h-full rounded-full")}
+
+                                                            {isPast && config.positionalFeedback && feedback.items[slotIdx] === 'exact' && (
+                                                                <div className="absolute inset-0 ring-2 ring-current opacity-50 rounded-full animate-pulse z-10" />
+                                                            )}
+                                                        </div>
+                                                    )
+                                                })}
+                                            </div>
+
+                                            <div className={`grid gap-1 w-12 ${config.slots > 4 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                                                {feedback ? (
+                                                    feedback.items.map((type, i) => (
+                                                        <div
+                                                            key={i}
+                                                            className={`
+                                                            w-2.5 h-2.5 rounded-full mx-auto border border-black/10 shadow-sm transition-all
+                                                            ${type === 'exact' ? 'bg-red-500 shadow-[inset_-1px_-1px_2px_rgba(0,0,0,0.3)]' :
+                                                                    type === 'partial' ? (config.darkMode ? 'bg-white shadow-[inset_-1px_-1px_2px_rgba(0,0,0,0.3)]' : 'bg-slate-300 shadow-[inset_-1px_-1px_2px_rgba(0,0,0,0.3)]') :
+                                                                        (config.darkMode ? 'bg-slate-800' : 'bg-slate-200')}
+                                                        `}
+                                                        />
+                                                    ))
+                                                ) : (
+                                                    [...Array(config.slots)].map((_, i) => <div key={i} className={`w-1.5 h-1.5 rounded-full mx-auto opacity-30 ${config.darkMode ? 'bg-slate-700' : 'bg-slate-300'}`} />)
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* --- FOOTER & TRAINER TIP --- */}
+                    {gameStatus === 'playing' ? (
+                        <footer className={`flex-none ${theme.panel} border-t ${theme.border} p-3 z-30 shadow-2xl flex flex-col gap-3`}>
+
+
+
+                            <div className="max-w-lg mx-auto flex flex-col gap-3 w-full">
+                                {/* Color Picker: Flex NO Wrap + Responsive sizes */}
+                                <div className="flex justify-center gap-2 py-2 px-1 items-center w-full">
+                                    {activeColors.map(c => {
+                                        const isSelected = selectedColor === c.id;
+                                        const isPlaced = currentGuess.includes(c.id);
+
+                                        return (
+                                            <div
+                                                key={c.id}
+                                                onMouseDown={(e) => handleDragStart(e, c.id)}
+                                                onTouchStart={(e) => handleDragStart(e, c.id)}
+                                                onClick={() => setSelectedColor(c.id)}
+                                                className={`
+                                                flex-1 aspect-square max-w-[2.75rem] min-w-[1.5rem] rounded-full relative transition-transform shadow-sm flex items-center justify-center
+                                                ${isSelected
+                                                        ? 'scale-110 ring-2 ring-offset-2 ring-indigo-500 z-10 opacity-100'
+                                                        : (isPlaced ? 'scale-90 opacity-60' : 'scale-100 opacity-100')
+                                                    }
+                                                cursor-grab active:cursor-grabbing
+                                            `}
+                                            >
+                                                {renderToken(c.id, "w-full h-full rounded-full")}
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+
+                                {/* Buttons */}
+                                <div className="flex gap-3 h-12">
+                                    <button onClick={() => setCurrentGuess(Array(config.slots).fill(null))} className={`px-4 ${theme.bg} border ${theme.border} rounded-xl hover:opacity-70`} title="Borrar fila"><Icons.Delete /></button>
+
+                                    {config.maxAttempts === 'Infinity' && (
+                                        <button
+                                            onClick={giveUp}
+                                            className={`px-4 bg-slate-700 text-white rounded-xl hover:bg-slate-600 transition-colors`}
+                                            title="Rendirse y Resolver"
+                                        >
+                                            <Icons.Flag size={20} />
+                                        </button>
+                                    )}
+
+                                    <button
+                                        onClick={handleSubmit}
+                                        disabled={currentGuess.includes(null)}
+                                        className={`flex-1 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition-all shadow-md ${currentGuess.includes(null) ? 'bg-slate-500 opacity-50 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-500 active:scale-95'}`}
+                                    >
+                                        VERIFICAR <Icons.Check size={20} />
+                                    </button>
+                                </div>
+                            </div>
+                        </footer>
+                    ) : gameStatus !== 'setup' && (
+                        <div className={`absolute bottom-0 w-full p-6 ${theme.panel} border-t ${theme.border} animate-in slide-in-from-bottom-10 z-40 text-center shadow-2xl`}>
+                            {gameStatus === 'won' ? (
+                                <>
+                                    <Icons.Trophy size={48} className="text-yellow-500 mx-auto mb-2 animate-bounce" />
+                                    <h2 className="text-2xl font-bold">{t.won}</h2>
+                                </>
+                            ) : (
+                                <>
+                                    <Icons.XCircle size={48} className="text-red-500 mx-auto mb-2" />
+                                    <h2 className="text-2xl font-bold">{t.lost}</h2>
+                                    <div className="flex justify-center gap-2 my-4">
+                                        {secretCode.map((id, i) => (
+                                            <div key={i} className="w-8 h-8 flex items-center justify-center">
+                                                {renderToken(id, "w-full h-full rounded-full shadow-lg")}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+
+                            {/* Share Buttons */}
+                            <div className="flex justify-center gap-4 my-4">
+                                <button onClick={() => {
+                                    const text = gameStatus === 'won' ? `${t.won} Mastermind` : `${t.lost} Mastermind`;
+                                    const url = window.location.href;
+                                    const msg = encodeURIComponent(text + " " + url);
+                                    window.open(`https://wa.me/?text=${msg}`, '_blank');
+                                }} className="p-3 bg-[#25D366] text-white rounded-full hover:opacity-90 transition-transform hover:scale-110 shadow-md">
+                                    <Icons.MessageCircle size={24} />
+                                </button>
+                                <button onClick={() => {
+                                    const text = gameStatus === 'won' ? `${t.won} Mastermind` : `${t.lost} Mastermind`;
+                                    const url = window.location.href;
+                                    const msg = encodeURIComponent(text + " " + url);
+                                    window.open(`https://t.me/share/url?url=${url}&text=${encodeURIComponent(text)}`, '_blank');
+                                }} className="p-3 bg-[#0088cc] text-white rounded-full hover:opacity-90 transition-transform hover:scale-110 shadow-md">
+                                    <Icons.Send size={24} />
+                                </button>
+                                <button onClick={() => {
+                                    if (navigator.share) {
+                                        navigator.share({
+                                            title: 'Mastermind',
+                                            text: gameStatus === 'won' ? t.won : t.lost,
+                                            url: window.location.href
+                                        }).catch(() => { });
+                                    }
+                                }} className="p-3 bg-gray-500 text-white rounded-full hover:opacity-90 transition-transform hover:scale-110 shadow-md">
+                                    <Icons.Share size={24} />
+                                </button>
+                            </div>
+
+                            <button onClick={() => setGameStatus('setup')} className="mt-2 w-full py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-lg hover:bg-indigo-700 transition-colors uppercase tracking-wider">{t.playAgain}</button>
+                        </div>
+                    )}
+
+                    {/* Modal Ayuda / Estrategias */}
+                    {showRules && (
+                        <div className="absolute inset-0 z-[60] bg-black/50 backdrop-blur-sm p-4 flex items-center justify-center">
+                            <div className={`${theme.panel} rounded-2xl border ${theme.border} shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[80vh]`}>
+
+                                {/* Tabs */}
+                                <div className={`flex border-b ${theme.border}`}>
+                                    <button
+                                        onClick={() => setHelpTab('rules')}
+                                        className={`flex-1 py-3 text-sm font-bold flex items-center justify-center gap-2 ${helpTab === 'rules' ? 'bg-indigo-500/10 text-indigo-500 border-b-2 border-indigo-500' : 'opacity-60'}`}
+                                    >
+                                        <Icons.BookOpen size={16} /> {t.rules}
+                                    </button>
+                                    <button
+                                        onClick={() => setHelpTab('strategies')}
+                                        className={`flex-1 py-3 text-sm font-bold flex items-center justify-center gap-2 ${helpTab === 'strategies' ? 'bg-indigo-500/10 text-indigo-500 border-b-2 border-indigo-500' : 'opacity-60'}`}
+                                    >
+                                        <Icons.Lightbulb size={16} /> {t.strategies}
+                                    </button>
+                                    <button onClick={() => setShowRules(false)} className="px-4 opacity-50 hover:opacity-100"><Icons.XCircle size={20} /></button>
+                                </div>
+
+                                {/* Contenido */}
+                                <div className="p-6 overflow-y-auto custom-scrollbar">
+                                    {helpTab === 'rules' ? (
+                                        <ul className="space-y-4 text-sm opacity-90">
+                                            <li className="flex gap-2">
+                                                <Icons.ArrowLeft size={16} className="shrink-0 mt-0.5" />
+                                                <span><strong>{t.rules1.split(':')[0]}:</strong> {t.rules1.split(':')[1]}</span>
+                                            </li>
+                                            <li className="flex items-center gap-2 p-2 bg-red-500/10 rounded-lg border border-red-500/20">
+                                                <div className="w-4 h-4 rounded-full bg-red-500 shadow-sm shrink-0"></div>
+                                                <span>{t.rules2}</span>
+                                            </li>
+                                            <li className="flex items-center gap-2 p-2 bg-slate-500/10 rounded-lg border border-slate-500/20">
+                                                <div className={`w-4 h-4 rounded-full border ${config.darkMode ? 'bg-white border-white' : 'bg-slate-300 border-slate-400'}`}></div>
+                                                <span>{t.rules3}</span>
+                                            </li>
+                                            {config.allowDuplicates && <li className="text-green-600 dark:text-green-400 font-bold flex gap-2 items-center"><Icons.Check size={16} /> {t.rules4}</li>}
+                                            {config.maxAttempts === 'Infinity' && <li className="text-pink-600 dark:text-pink-400 font-bold flex gap-2 items-center"><Icons.Infinity size={16} /> {t.rules5}</li>}
+                                        </ul>
+                                    ) : (
+                                        <div className="space-y-4 text-sm opacity-90">
+                                            <div className="p-4 bg-indigo-500/5 rounded-xl border border-indigo-500/10 hover:border-indigo-500/30 transition-colors">
+                                                <h4 className="font-bold text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-2"><Icons.Layers size={16} /> {t.strat1Title}</h4>
+                                                <p className="opacity-80">{t.strat1Desc}</p>
+                                            </div>
+                                            <div className="p-4 bg-indigo-500/5 rounded-xl border border-indigo-500/10 hover:border-indigo-500/30 transition-colors">
+                                                <h4 className="font-bold text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-2"><Icons.XCircle size={16} /> {t.strat2Title}</h4>
+                                                <p className="opacity-80">{t.strat2Desc}</p>
+                                            </div>
+                                            <div className="p-4 bg-indigo-500/5 rounded-xl border border-indigo-500/10 hover:border-indigo-500/30 transition-colors">
+                                                <h4 className="font-bold text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-2"><Icons.RefreshCw size={16} /> {t.strat3Title}</h4>
+                                                <p className="opacity-80">{t.strat3Desc}</p>
+                                            </div>
+                                            <div className="p-4 bg-indigo-500/5 rounded-xl border border-indigo-500/10 hover:border-indigo-500/30 transition-colors">
+                                                <h4 className="font-bold text-indigo-600 dark:text-indigo-400 mb-1 flex items-center gap-2"><Icons.Search size={16} /> {t.strat4Title}</h4>
+                                                <p className="opacity-80">{t.strat4Desc}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<MastermindApp />);
+    </script>
+</body>
+
+</html>
